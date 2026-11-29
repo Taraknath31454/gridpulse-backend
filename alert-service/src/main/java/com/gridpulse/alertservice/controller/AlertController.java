@@ -1,6 +1,11 @@
 package com.gridpulse.alertservice.controller;
 
 import java.util.List;
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import com.gridpulse.alertservice.model.EvaluationRequest;
+import com.gridpulse.alertservice.model.EvaluationResult;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,6 +32,16 @@ public class AlertController {
 	public List<Alert> getAllAlerts() {
 		return alertService.getAllAlerts();
 	}
+
+    @PostMapping("/evaluate")
+    public EvaluationResult evaluate(@Valid @RequestBody EvaluationRequest request) {
+        return alertService.evaluate(request.readingId());
+    }
+
+    @GetMapping("/reading/{readingId}")
+    public List<Alert> getAlertsByReading(@PathVariable String readingId) {
+        return alertService.getAlertsByReadingId(readingId);
+    }
 
 	@GetMapping("/{id}")
 	public Alert getAlertById(@PathVariable String id) {

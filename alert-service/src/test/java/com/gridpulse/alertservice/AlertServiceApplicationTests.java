@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest
-class AlertServiceApplicationTests {
+class AlertServiceApplicationTests extends com.gridpulse.testing.JwtTestSupport {
 
 	@Test
 	void contextLoads() {

@@ -20,7 +20,10 @@ public class JwtService {
 			JwtEncoder jwtEncoder,
 			@Value("${gridpulse.jwt.expiration-seconds}") long expirationSeconds) {
 		this.jwtEncoder = jwtEncoder;
-		this.expirationSeconds = expirationSeconds;
+		if (expirationSeconds <= 0 || expirationSeconds > 86400) {
+            throw new IllegalArgumentException("JWT expiration must be between 1 and 86400 seconds");
+        }
+        this.expirationSeconds = expirationSeconds;
 	}
 
 	public String createToken(String username, String role) {

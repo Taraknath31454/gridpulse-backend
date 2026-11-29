@@ -1,14 +1,28 @@
-# Maven build files
+# Build output
 **/target/
+**/node_modules/
+**/.next/
+**/out/
+**/coverage/
 
-# H2 database/runtime files
+# Runtime databases, exports, and private backups
 **/data/
+**/h2-backup/
+backups/
 *.mv.db
 *.trace.db
+*.db
+*.dump
+*.sql.gz
 
-# Environment / secrets
+# Environment secrets. Keep only checked-in templates.
 .env
-.env.local
+.env.*
+**/.env
+**/.env.*
+!.env.docker.example
+!**/.env.docker.example
+!**/.env.example
 *.env
 
 # IDE files
@@ -20,5 +34,8 @@
 .DS_Store
 Thumbs.db
 
-# Logs
+# Logs and local verification artifacts
 *.log
+.phase*-verification/
+.postgresql-verification/
+.frontend-verification/

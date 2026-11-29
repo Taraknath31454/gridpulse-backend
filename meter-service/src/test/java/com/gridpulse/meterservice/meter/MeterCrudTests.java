@@ -23,7 +23,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class MeterCrudTests {
+class MeterCrudTests extends com.gridpulse.testing.JwtTestSupport {
 
 	private static final HttpClient HTTP = HttpClient.newHttpClient();
 	private static final String ID = "CRUD-TEST";
@@ -56,7 +56,8 @@ class MeterCrudTests {
 	@Test
 	void instanceHeaderReportsActualPortAndCannotBeSpoofedByTheClient() throws Exception {
 		HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/meters/MTR-1001"))
-				.timeout(Duration.ofSeconds(10)).header("X-GridPulse-Instance", "spoofed").GET().build();
+                .timeout(Duration.ofSeconds(10)).header("X-GridPulse-Instance", "spoofed")
+                .header("Authorization", "Bearer " + token("ADMIN")).GET().build();
 		HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
 		assertThat(response.statusCode()).isEqualTo(200);
 		assertThat(response.headers().firstValue("X-GridPulse-Instance")).contains(Integer.toString(port));
@@ -229,7 +230,8 @@ class MeterCrudTests {
 
 	private HttpResponse<String> request(String method, String path, String body) throws Exception {
 		HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
-				.timeout(Duration.ofSeconds(10)).header("Content-Type", "application/json")
+                .timeout(Duration.ofSeconds(10)).header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + token("ADMIN"))
 				.method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body))
 				.build();
 		return HTTP.send(request, HttpResponse.BodyHandlers.ofString());

@@ -29,6 +29,15 @@ public class Alert {
 	private double threshold;
 	private double currentValue;
 	private String recommendedAction;
+	private String readingId;
+
+    public String getReadingId() {
+        return readingId;
+    }
+
+    public void setReadingId(String readingId) {
+        this.readingId = readingId;
+    }
 
 	public Alert() {
 	}

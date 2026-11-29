@@ -1,0 +1,7 @@
+"ID","CURRENT_LOAD","DEVICE_NAME","FACILITY","FREQUENCY","HEALTH","LAST_COMMUNICATION","STATUS","VOLTAGE","ZONE"
+"MTR-1001","182.4","North Feeder Meter Updated","North Substation","49.98","HEALTHY","2026-09-20 12:25:30+00","ONLINE","230.6","Updated North Zone"
+"MTR-1002","96.8","Assembly Line Meter","Manufacturing Plant A","49.91","DEGRADED","2026-09-20 12:24:48+00","WARNING","228.9","Industrial Zone"
+"MTR-1003","74.3","East Campus Meter","GridPulse Research Campus","50.02","HEALTHY","2026-09-20 12:25:11+00","ONLINE","231.2","East Zone"
+"MTR-1004","0.0","Cold Storage Meter","Distribution Center","0.0","CRITICAL","2026-09-20 11:58:02+00","OFFLINE","0.0","South Zone"
+"MTR-3001","55.5","Review 2 Demo Meter","Engineering Block","50.0","HEALTHY","2026-10-30 04:00:00+00","ONLINE","230.0","Demo Zone"
+"MTR-2001","10.0","Test Meter","Main Building","50.0","HEALTHY","2026-11-28 16:45:00+00","ONLINE","230.0","A"

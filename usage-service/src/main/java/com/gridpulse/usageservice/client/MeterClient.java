@@ -5,6 +5,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -28,10 +29,27 @@ public class MeterClient {
 			if (ex.getStatusCode().value() == 404) {
 				return false;
 			}
-			throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Error calling meter-service: " + ex.getMessage(), ex);
-		} catch (Exception ex) {
-			return false;
+			throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Downstream service rejected the request", ex);
+		} catch (RestClientException ex) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Downstream service unavailable", ex);
 		}
 	}
+
+    public String requireMeterId(String meterId) {
+        try {
+            MeterInfo meter = restTemplate.getForObject("http://METER-SERVICE/meters/{id}", MeterInfo.class, meterId);
+            if (meter == null || meter.id() == null || meter.id().isBlank()
+                    || !meter.id().equalsIgnoreCase(meterId)) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Meter service returned invalid meter information");
+            }
+            return meter.id();
+        } catch (HttpClientErrorException.NotFound exception) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Meter not found: " + meterId);
+        } catch (RestClientResponseException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Meter service rejected validation", exception);
+        } catch (RestClientException exception) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Meter service unavailable", exception);
+        }
+    }
 }
 

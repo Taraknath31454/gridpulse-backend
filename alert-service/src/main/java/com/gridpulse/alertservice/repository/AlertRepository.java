@@ -11,5 +11,6 @@ import com.gridpulse.alertservice.model.Alert;
 public interface AlertRepository extends JpaRepository<Alert, String> {
 
 	List<Alert> findByMeterIdIgnoreCase(String meterId);
+	List<Alert> findByReadingId(String readingId);
 }
 

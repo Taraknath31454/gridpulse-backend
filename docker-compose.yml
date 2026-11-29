@@ -1,0 +1,245 @@
+name: gridpulse-backend
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: gridpulse-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+      GRIDPULSE_METER_DB_USERNAME: ${GRIDPULSE_METER_DB_USERNAME:-gridpulse_meter_app}
+      GRIDPULSE_METER_DB_PASSWORD: ${GRIDPULSE_METER_DB_PASSWORD:?Set GRIDPULSE_METER_DB_PASSWORD}
+      GRIDPULSE_USAGE_DB_USERNAME: ${GRIDPULSE_USAGE_DB_USERNAME:-gridpulse_usage_app}
+      GRIDPULSE_USAGE_DB_PASSWORD: ${GRIDPULSE_USAGE_DB_PASSWORD:?Set GRIDPULSE_USAGE_DB_PASSWORD}
+      GRIDPULSE_ALERT_DB_USERNAME: ${GRIDPULSE_ALERT_DB_USERNAME:-gridpulse_alert_app}
+      GRIDPULSE_ALERT_DB_PASSWORD: ${GRIDPULSE_ALERT_DB_PASSWORD:?Set GRIDPULSE_ALERT_DB_PASSWORD}
+      GRIDPULSE_SEED_FROM_EXPORT: ${GRIDPULSE_SEED_FROM_EXPORT:-true}
+    ports:
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - gridpulse_pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+      - ./migration-export:/seed:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U \"$$POSTGRES_USER\" -d gridpulse_alert"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    networks:
+      - gridpulse-net
+
+  eureka-server:
+    build:
+      context: ./eureka-server
+      dockerfile: Dockerfile
+    container_name: gridpulse-eureka
+    restart: unless-stopped
+    environment:
+      EUREKA_INSTANCE_HOSTNAME: eureka-server
+    ports:
+      - "${EUREKA_HOST_PORT:-8761}:8761"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8761/eureka/apps || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+    networks:
+      - gridpulse-net
+
+  auth-service:
+    build:
+      context: ./auth-service
+      dockerfile: Dockerfile
+    container_name: gridpulse-auth
+    restart: unless-stopped
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+    environment:
+      SPRING_APPLICATION_JSON: '{"eureka.client.service-url.defaultZone":"http://eureka-server:8761/eureka/"}'
+      EUREKA_INSTANCE_HOSTNAME: auth-service
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      GRIDPULSE_JWT_SECRET: ${GRIDPULSE_JWT_SECRET:?Set GRIDPULSE_JWT_SECRET}
+      GRIDPULSE_JWT_EXPIRATION_SECONDS: ${GRIDPULSE_JWT_EXPIRATION_SECONDS:-3600}
+      GRIDPULSE_ADMIN_USERNAME: ${GRIDPULSE_ADMIN_USERNAME:?Set GRIDPULSE_ADMIN_USERNAME}
+      GRIDPULSE_ADMIN_PASSWORD: ${GRIDPULSE_ADMIN_PASSWORD:?Set GRIDPULSE_ADMIN_PASSWORD}
+      GRIDPULSE_USER_USERNAME: ${GRIDPULSE_USER_USERNAME:?Set GRIDPULSE_USER_USERNAME}
+      GRIDPULSE_USER_PASSWORD: ${GRIDPULSE_USER_PASSWORD:?Set GRIDPULSE_USER_PASSWORD}
+    ports:
+      - "${AUTH_HOST_PORT:-8082}:8082"
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8082 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - gridpulse-net
+
+  meter-service:
+    build:
+      context: ./meter-service
+      dockerfile: Dockerfile
+    container_name: gridpulse-meter
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    environment:
+      SPRING_APPLICATION_JSON: '{"eureka.client.service-url.defaultZone":"http://eureka-server:8761/eureka/"}'
+      EUREKA_INSTANCE_HOSTNAME: meter-service
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      GRIDPULSE_METER_DB_URL: jdbc:postgresql://postgres:5432/gridpulse_meter
+      GRIDPULSE_METER_DB_USERNAME: ${GRIDPULSE_METER_DB_USERNAME:-gridpulse_meter_app}
+      GRIDPULSE_METER_DB_PASSWORD: ${GRIDPULSE_METER_DB_PASSWORD:?Set GRIDPULSE_METER_DB_PASSWORD}
+      GRIDPULSE_JWT_SECRET: ${GRIDPULSE_JWT_SECRET:?Set GRIDPULSE_JWT_SECRET}
+    ports:
+      - "${METER_HOST_PORT:-8081}:8081"
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8081 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 35s
+    networks:
+      - gridpulse-net
+
+  usage-service:
+    build:
+      context: ./usage-service
+      dockerfile: Dockerfile
+    container_name: gridpulse-usage
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      meter-service:
+        condition: service_healthy
+    environment:
+      SPRING_APPLICATION_JSON: '{"eureka.client.service-url.defaultZone":"http://eureka-server:8761/eureka/"}'
+      EUREKA_INSTANCE_HOSTNAME: usage-service
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      GRIDPULSE_USAGE_DB_URL: jdbc:postgresql://postgres:5432/gridpulse_usage
+      GRIDPULSE_USAGE_DB_USERNAME: ${GRIDPULSE_USAGE_DB_USERNAME:-gridpulse_usage_app}
+      GRIDPULSE_USAGE_DB_PASSWORD: ${GRIDPULSE_USAGE_DB_PASSWORD:?Set GRIDPULSE_USAGE_DB_PASSWORD}
+      GRIDPULSE_JWT_SECRET: ${GRIDPULSE_JWT_SECRET:?Set GRIDPULSE_JWT_SECRET}
+    ports:
+      - "${USAGE_HOST_PORT:-8083}:8083"
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8083 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 35s
+    networks:
+      - gridpulse-net
+
+  alert-service:
+    build:
+      context: ./alert-service
+      dockerfile: Dockerfile
+    container_name: gridpulse-alert
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      usage-service:
+        condition: service_healthy
+    environment:
+      SPRING_APPLICATION_JSON: '{"eureka.client.service-url.defaultZone":"http://eureka-server:8761/eureka/"}'
+      EUREKA_INSTANCE_HOSTNAME: alert-service
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      GRIDPULSE_ALERT_DB_URL: jdbc:postgresql://postgres:5432/gridpulse_alert
+      GRIDPULSE_ALERT_DB_USERNAME: ${GRIDPULSE_ALERT_DB_USERNAME:-gridpulse_alert_app}
+      GRIDPULSE_ALERT_DB_PASSWORD: ${GRIDPULSE_ALERT_DB_PASSWORD:?Set GRIDPULSE_ALERT_DB_PASSWORD}
+      GRIDPULSE_JWT_SECRET: ${GRIDPULSE_JWT_SECRET:?Set GRIDPULSE_JWT_SECRET}
+    ports:
+      - "${ALERT_HOST_PORT:-8084}:8084"
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8084 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 35s
+    networks:
+      - gridpulse-net
+
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    container_name: gridpulse-gateway
+    restart: unless-stopped
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+      meter-service:
+        condition: service_healthy
+      usage-service:
+        condition: service_healthy
+      alert-service:
+        condition: service_healthy
+    environment:
+      SPRING_APPLICATION_JSON: '{"eureka.client.service-url.defaultZone":"http://eureka-server:8761/eureka/"}'
+      EUREKA_INSTANCE_HOSTNAME: api-gateway
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      GRIDPULSE_JWT_SECRET: ${GRIDPULSE_JWT_SECRET:?Set GRIDPULSE_JWT_SECRET}
+    ports:
+      - "${GATEWAY_HOST_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8080 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 35s
+    networks:
+      - gridpulse-net
+
+  frontend:
+    build:
+      context: ../gridpulse-frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: /
+        NEXT_PUBLIC_DATA_MODE: api
+    container_name: gridpulse-frontend
+    restart: unless-stopped
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+      API_GATEWAY_URL: http://api-gateway:8080
+    ports:
+      - "${FRONTEND_HOST_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+    networks:
+      - gridpulse-net
+
+volumes:
+  gridpulse_pgdata:
+    name: gridpulse_pgdata
+
+networks:
+  gridpulse-net:
+    name: gridpulse-net
+    driver: bridge

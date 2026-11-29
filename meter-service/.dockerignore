@@ -1,0 +1,17 @@
+target/
+data/
+*.mv.db
+*.trace.db
+*.lock.db
+.mvn/
+mvnw
+mvnw.cmd
+.git/
+.idea/
+.vscode/
+*.iml
+*.log
+.env
+.env.*
+Dockerfile
+.dockerignore

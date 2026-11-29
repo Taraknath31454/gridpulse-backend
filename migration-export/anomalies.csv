@@ -1,0 +1,4 @@
+"ID","ACTUAL_VALUE","CONFIDENCE","DIFFERENCE_PERCENT","EXPECTED_VALUE","METER_ID","RECOMMENDED_ACTION","SEVERITY","STATUS","TIMESTAMP","TYPE"
+"ANM-1001","105.6","0.94","34.52","78.5","MTR-1002","Check for unscheduled high-draw motor operation in Industrial Zone.","HIGH","RESOLVED","2026-09-20 12:10:00+00","LOAD_SPIKE_ANOMALY"
+"ANM-1002","0.0","0.99","100.0","15.2","MTR-1004","Investigate potential telemetry blackout or distribution fault.","CRITICAL","INVESTIGATING","2026-09-20 11:55:00+00","ZERO_CONSUMPTION_ANOMALY"
+"ANM-1003","188.0","0.88","34.29","140.0","MTR-1001","Verify scheduled substation feeder transfers.","MEDIUM","RESOLVED","2026-09-20 12:10:00+00","OFF_PEAK_SURGE"

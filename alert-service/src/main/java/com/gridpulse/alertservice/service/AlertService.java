@@ -2,6 +2,10 @@ package com.gridpulse.alertservice.service;
 
 import java.time.Instant;
 import java.util.List;
+import org.springframework.dao.DataIntegrityViolationException;
+import com.gridpulse.alertservice.model.StoredUsageReading;
+import com.gridpulse.alertservice.model.EvaluationResult;
+import com.gridpulse.alertservice.repository.AlertWriter;
 
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.http.HttpStatus;
@@ -26,11 +30,16 @@ public class AlertService implements CommandLineRunner {
 	private final AlertRepository alertRepository;
 	private final AnomalyRepository anomalyRepository;
 	private final UsageClient usageClient;
+	private final AlertThresholds thresholds;
+	private final AlertWriter alertWriter;
 
-	public AlertService(AlertRepository alertRepository, AnomalyRepository anomalyRepository, UsageClient usageClient) {
+	public AlertService(AlertRepository alertRepository, AnomalyRepository anomalyRepository, UsageClient usageClient,
+            AlertThresholds thresholds, AlertWriter alertWriter) {
 		this.alertRepository = alertRepository;
 		this.anomalyRepository = anomalyRepository;
 		this.usageClient = usageClient;
+		this.thresholds = thresholds;
+		this.alertWriter = alertWriter;
 	}
 
 	@Override
@@ -82,6 +91,22 @@ public class AlertService implements CommandLineRunner {
 		return alertRepository.findAll();
 	}
 
+    public EvaluationResult evaluate(String readingId) {
+        StoredUsageReading reading = usageClient.getReading(readingId);
+        List<Alert> candidates = thresholds.evaluate(reading);
+        List<Alert> saved;
+        try {
+            saved = alertWriter.insertMissing(candidates);
+        } catch (DataIntegrityViolationException concurrentEvaluation) {
+            saved = alertWriter.insertMissing(candidates);
+        }
+        return new EvaluationResult(reading.id(), saved.stream().map(Alert::getId).toList());
+    }
+
+    public List<Alert> getAlertsByReadingId(String readingId) {
+        return alertRepository.findByReadingId(readingId);
+    }
+
 	public Alert getAlertById(String id) {
 		return alertRepository.findById(id)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Alert not found: " + id));
@@ -119,7 +144,7 @@ public class AlertService implements CommandLineRunner {
 	public AlertEvidence getAlertEvidence(String id) {
 		Alert alert = getAlertById(id);
 		UsageSummaryDto summary = usageClient.getUsageSummary(alert.getMeterId())
-				.orElse(new UsageSummaryDto(alert.getMeterId(), alert.getCurrentValue(), alert.getCurrentValue(), alert.getCurrentValue(), 0.0, 0.0, 0.0, 0));
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Stored usage evidence is unavailable"));
 		return new AlertEvidence(alert, summary);
 	}
 
